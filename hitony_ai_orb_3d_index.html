@@ -1,0 +1,202 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>HiTony AI Orb 3D</title>
+
+<style>
+html,body{
+margin:0;
+height:100%;
+background:#0b0d10;
+overflow:hidden;
+font-family:system-ui;
+}
+
+#c{
+width:100%;
+height:100%;
+display:block;
+}
+
+.hud{
+position:fixed;
+left:20px;
+top:20px;
+color:#cfd6e6;
+background:rgba(15,18,24,.7);
+padding:14px 16px;
+border-radius:14px;
+font-size:14px;
+backdrop-filter:blur(10px);
+}
+
+.hud b{
+color:#fff;
+font-size:16px;
+}
+
+.key{
+display:inline-block;
+border:1px solid #666;
+padding:3px 8px;
+border-radius:8px;
+margin:0 5px;
+font-size:12px;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="c"></canvas>
+
+<div class="hud">
+<b>HiTony AI Orb</b><br/><br/>
+Drag to rotate / Scroll to zoom<br/><br/>
+<span class="key">E</span> Explode
+<span class="key">T</span> Transparent
+<span class="key">I</span> Internals
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0d10);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.01, 50);
+camera.position.set(1, 0.7, 1.5);
+
+const renderer = new THREE.WebGLRenderer({
+canvas: document.getElementById("c"),
+antialias:true
+});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(devicePixelRatio);
+renderer.outputEncoding = THREE.sRGBEncoding;
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+scene.add(new THREE.AmbientLight(0xffffff,0.3));
+
+const light = new THREE.DirectionalLight(0xffffff,1.2);
+light.position.set(2,3,2);
+scene.add(light);
+
+const glossy = new THREE.MeshPhysicalMaterial({
+color:0xffffff,
+roughness:0.15,
+clearcoat:1
+});
+
+const silver = new THREE.MeshStandardMaterial({
+color:0xcfd3da,
+metalness:0.4,
+roughness:0.5
+});
+
+const pcbMat = new THREE.MeshStandardMaterial({color:0x1f7a4f});
+const batteryMat = new THREE.MeshStandardMaterial({color:0x2b2f36});
+
+const eyeMat = new THREE.MeshStandardMaterial({
+emissive:0x5dff88,
+emissiveIntensity:1.3
+});
+
+const base = new THREE.Mesh(
+new THREE.CylinderGeometry(0.35,0.35,0.06,64),
+silver
+);
+base.position.y = 0.03;
+scene.add(base);
+
+const orbRadius = 0.25;
+
+const shell = new THREE.Mesh(
+new THREE.SphereGeometry(orbRadius,96,64),
+glossy
+);
+shell.position.y = 0.4;
+scene.add(shell);
+
+const eyeGeo = new THREE.RingGeometry(0.03,0.04,64);
+
+const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+
+scene.add(eyeL,eyeR);
+
+const internals = new THREE.Group();
+scene.add(internals);
+
+const pcb = new THREE.Mesh(
+new THREE.BoxGeometry(0.055,0.002,0.028),
+pcbMat
+);
+internals.add(pcb);
+
+const battery = new THREE.Mesh(
+new THREE.BoxGeometry(0.065,0.015,0.04),
+batteryMat
+);
+internals.add(battery);
+
+let exploded=false;
+let transparent=false;
+let showInternals=true;
+
+window.addEventListener("keydown",e=>{
+if(e.key==="e"){exploded=!exploded;}
+if(e.key==="t"){
+transparent=!transparent;
+shell.material.transparent=transparent;
+shell.material.opacity=transparent?0.25:1;
+}
+if(e.key==="i"){
+showInternals=!showInternals;
+internals.visible=showInternals;
+}
+});
+
+function animate(){
+
+controls.update();
+
+shell.position.y = 0.4 + Math.sin(Date.now()*0.002)*0.02;
+
+eyeL.position.set(-0.07, shell.position.y+0.03, orbRadius*0.75);
+eyeR.position.set( 0.07, shell.position.y+0.03, orbRadius*0.75);
+
+pcb.position.set(
+exploded?0.18:0,
+shell.position.y-0.05,
+0
+);
+
+battery.position.set(
+exploded?-0.18:0,
+shell.position.y-0.08,
+-0.03
+);
+
+renderer.render(scene,camera);
+requestAnimationFrame(animate);
+}
+
+animate();
+
+window.addEventListener("resize",()=>{
+camera.aspect = innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+
+</script>
+
+</body>
+</html>
