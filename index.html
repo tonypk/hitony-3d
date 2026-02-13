@@ -3,173 +3,167 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>HiTony AI Orb 3D (Refined)</title>
+<title>HiTony AI Orb - ESP32-S3 Insider</title>
 <style>
-  html,body{margin:0;height:100%;background:#0b0f16;overflow:hidden;font-family:system-ui}
+  html,body{margin:0;height:100%;background:#0b0f16;overflow:hidden;font-family:sans-serif}
   #c{width:100%;height:100%;display:block}
   .hud{
-    position:fixed;left:16px;top:16px;max-width:460px;
-    color:#e7edff;background:rgba(18,22,32,.75);
-    border:1px solid rgba(255,255,255,.12);
-    padding:14px;border-radius:14px;
-    backdrop-filter: blur(15px);
-    box-shadow: 0 10px 40px rgba(0,0,0,.5);
-    font-size:13px; line-height:1.4;
-    z-index: 100;
+    position:fixed;left:20px;top:20px;z-index:100;
+    color:#fff;background:rgba(0,0,0,0.6);
+    padding:16px;border-radius:12px;backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,0.1);pointer-events:none;
   }
-  .hud b{color:#fff;font-size:16px;display:block;margin-bottom:4px}
-  .row{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap}
+  .row{margin-top:12px;display:flex;gap:8px;pointer-events:auto}
   .btn{
-    cursor:pointer;user-select:none;
-    padding:6px 12px;border-radius:8px;
-    border:1px solid rgba(255,255,255,.15);
-    background:rgba(255,255,255,.05);
-    color:#f3f7ff;font-size:11px;
-    transition: all 0.2s;
+    cursor:pointer;padding:8px 12px;border-radius:6px;
+    background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);
+    color:#ddd;font-size:12px;transition:0.3s;
   }
-  .btn.on{border-color:#4facfe; background:rgba(79,172,254,.2); color:#fff}
-  .tip{opacity:.7;margin-top:8px;font-size:11px}
-  .badge{background:#4facfe; color:#000; padding:2px 6px; border-radius:4px; font-weight:bold; font-size:10px; margin-left:8px; vertical-align: middle;}
+  .btn:hover{background:rgba(255,255,255,0.2)}
+  .btn.on{background:#007aff;border-color:#00a2ff;color:#fff}
+  b{display:block;margin-bottom:4px;color:#00e5ff}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 
 <div class="hud">
-  <div><b>HiTony AI Orb</b><span class="badge">V2.0 STABLE</span></div>
-  <div class="tip">3D 交互式硬件模型。拖动旋转 / 滚轮缩放。</div>
+  <b>HiTony AI Assistant</b>
+  <div style="font-size:12px;opacity:0.8">Powered by ESP32-S3 Dual-Core</div>
   <div class="row">
-    <div class="btn" id="bExplode">爆炸视图 (E)</div>
-    <div class="btn" id="bTransparent">透明外壳 (T)</div>
-    <div class="btn on" id="bInternals">内部结构 (I)</div>
-    <div class="btn on" id="bAuto">自动旋转</div>
+    <div id="bExplode" class="btn">拆解视图 (E)</div>
+    <div id="bTrans" class="btn on">透明外壳 (T)</div>
+    <div id="bRotate" class="btn on">自动旋转</div>
   </div>
 </div>
 
-<script type="importmap">
-  {
-    "imports": {
-      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+window.onload = function() {
+    const canvas = document.getElementById('c');
+    const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x05080a);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 100);
+    camera.position.set(1.5, 1, 1.5);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    // --- 光照渲染 ---
+    const amb = new THREE.AmbientLight(0xffffff, 1.0);
+    scene.add(amb);
+    const point = new THREE.PointLight(0x00e5ff, 2);
+    point.position.set(2, 2, 2);
+    scene.add(point);
+
+    // --- 模型组 ---
+    const mainGroup = new THREE.Group();
+    scene.add(mainGroup);
+
+    // 1. 半透明外壳
+    const shellMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        metalness: 0.1,
+        roughness: 0.05,
+        transparent: true,
+        opacity: 0.3,
+        transmission: 0.5, // 玻璃质感
+        thickness: 0.5
+    });
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.6, 64, 64), shellMat);
+    mainGroup.add(shell);
+
+    // 2. 内部 PCB (ESP32-S3 载板)
+    const pcbGroup = new THREE.Group();
+    mainGroup.add(pcbGroup);
+
+    const pcbGeo = new THREE.BoxGeometry(0.5, 0.02, 0.5);
+    const pcbMat = new THREE.MeshStandardMaterial({color: 0x0a3d2a}); // 经典电路板绿
+    const pcb = new THREE.Mesh(pcbGeo, pcbMat);
+    pcbGroup.add(pcb);
+
+    // 3. ESP32-S3 芯片
+    const chipGeo = new THREE.BoxGeometry(0.12, 0.03, 0.12);
+    const chipMat = new THREE.MeshStandardMaterial({color: 0x222222, metalness: 0.5});
+    const chip = new THREE.Mesh(chipGeo, chipMat);
+    chip.position.set(0, 0.02, 0);
+    pcbGroup.add(chip);
+
+    // 4. 显示屏 (AI 交互界面)
+    const screenGeo = new THREE.PlaneGeometry(0.4, 0.4);
+    const screenMat = new THREE.MeshStandardMaterial({
+        color: 0x000000,
+        emissive: 0x00e5ff,
+        emissiveIntensity: 0.8,
+        side: THREE.DoubleSide
+    });
+    const screen = new THREE.Mesh(screenGeo, screenMat);
+    screen.rotation.x = -Math.PI / 4;
+    screen.position.set(0, 0.25, 0.35); // 位于球体前方
+    mainGroup.add(screen);
+
+    // 5. 屏幕上的“AI 律动”线条
+    const lineGeo = new THREE.TorusGeometry(0.08, 0.005, 16, 100);
+    const lineMat = new THREE.MeshBasicMaterial({color: 0x00ffff});
+    const wave = new THREE.Mesh(lineGeo, lineMat);
+    wave.position.copy(screen.position);
+    wave.rotation.copy(screen.rotation);
+    mainGroup.add(wave);
+
+    // --- 交互逻辑 ---
+    let exploded = false;
+    let autoRotate = true;
+
+    document.getElementById('bExplode').onclick = (e) => {
+        exploded = !exploded;
+        e.target.classList.toggle('on');
+    };
+    document.getElementById('bTrans').onclick = (e) => {
+        shellMat.opacity = shellMat.opacity === 1 ? 0.3 : 1;
+        e.target.classList.toggle('on');
+    };
+    document.getElementById('bRotate').onclick = (e) => {
+        autoRotate = !autoRotate;
+        e.target.classList.toggle('on');
+    };
+
+    // --- 动画主循环 ---
+    function animate() {
+        requestAnimationFrame(animate);
+
+        if (autoRotate) mainGroup.rotation.y += 0.005;
+
+        // 模拟 AI 语音波动
+        const scale = 1 + Math.sin(Date.now() * 0.01) * 0.2;
+        wave.scale.set(scale, scale, 1);
+        screenMat.emissiveIntensity = 0.5 + Math.sin(Date.now() * 0.005) * 0.5;
+
+        // 拆解动画
+        const targetShellY = exploded ? 1.2 : 0;
+        shell.position.y += (targetShellY - shell.position.y) * 0.1;
+        
+        const targetPcbY = exploded ? -0.5 : 0;
+        pcbGroup.position.y += (targetPcbY - pcbGroup.position.y) * 0.1;
+
+        controls.update();
+        renderer.render(scene, camera);
     }
-  }
-</script>
+    animate();
 
-<script type="module">
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-(function () {
-  const canvas = document.getElementById('c');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
-  renderer.setSize(innerWidth, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  
-  // 核心修复：旧版 outputEncoding 已移除，改用新的标准
-  renderer.colorManagement = true;
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.2; // 整体提亮
-
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b0f16);
-
-  const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 100);
-  camera.position.set(1.5, 1, 1.5);
-
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.target.set(0, 0.3, 0);
-
-  // --- 强化光照系统 ---
-  const amb = new THREE.AmbientLight(0xffffff, 1.2); // 显著增加环境光
-  scene.add(amb);
-
-  const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
-  keyLight.position.set(5, 5, 5);
-  scene.add(keyLight);
-
-  const fillLight = new THREE.PointLight(0x4facfe, 3);
-  fillLight.position.set(-2, 2, 1);
-  scene.add(fillLight);
-
-  // --- 简化的物体构建（确保可见性） ---
-  const orbGroup = new THREE.Group();
-  scene.add(orbGroup);
-
-  // 外壳
-  const shellMat = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
-    roughness: 0.1,
-    metalness: 0.1,
-    transparent: true,
-    opacity: 1
-  });
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.4, 64, 64), shellMat);
-  shell.position.y = 0.5;
-  orbGroup.add(shell);
-
-  // 内部发光核心
-  const coreMat = new THREE.MeshStandardMaterial({
-    color: 0x4facfe,
-    emissive: 0x00f2fe,
-    emissiveIntensity: 2
-  });
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.15, 32, 32), coreMat);
-  core.position.y = 0.5;
-  orbGroup.add(core);
-
-  // 底座
-  const baseGeo = new THREE.CylinderGeometry(0.5, 0.55, 0.1, 32);
-  const baseMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.8, roughness: 0.2 });
-  const base = new THREE.Mesh(baseGeo, baseMat);
-  scene.add(base);
-
-  // 状态控制
-  let isExploded = false;
-  let isAutoRotate = true;
-
-  // UI 事件绑定
-  document.getElementById('bExplode').onclick = () => {
-    isExploded = !isExploded;
-    shell.position.y = isExploded ? 1.0 : 0.5;
-    document.getElementById('bExplode').classList.toggle('on');
-  };
-
-  document.getElementById('bTransparent').onclick = () => {
-    shellMat.opacity = shellMat.opacity < 1 ? 1 : 0.3;
-    document.getElementById('bTransparent').classList.toggle('on');
-  };
-
-  document.getElementById('bAuto').onclick = () => {
-    isAutoRotate = !isAutoRotate;
-    document.getElementById('bAuto').classList.toggle('on');
-  };
-
-  // 动画循环
-  function animate() {
-    requestAnimationFrame(animate);
-    
-    if (isAutoRotate) {
-      orbGroup.rotation.y += 0.01;
-    }
-    
-    // 呼吸灯效果
-    const time = Date.now() * 0.005;
-    coreMat.emissiveIntensity = 1 + Math.sin(time) * 0.5;
-    
-    controls.update();
-    renderer.render(scene, camera);
-  }
-
-  animate();
-
-  window.addEventListener('resize', () => {
-    camera.aspect = innerWidth / innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight);
-  });
-})();
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+};
 </script>
 </body>
 </html>
