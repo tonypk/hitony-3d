@@ -3,391 +3,169 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>HiTony AI Orb 3D (Bright Hero B)</title>
+<title>HiTony AI Orb 3D (Refined)</title>
 <style>
   html,body{margin:0;height:100%;background:#0b0f16;overflow:hidden;font-family:system-ui}
   #c{width:100%;height:100%;display:block}
   .hud{
     position:fixed;left:16px;top:16px;max-width:460px;
-    color:#e7edff;background:rgba(18,22,32,.70);
+    color:#e7edff;background:rgba(18,22,32,.75);
     border:1px solid rgba(255,255,255,.12);
-    padding:12px 14px;border-radius:14px;
-    backdrop-filter: blur(10px);
-    box-shadow: 0 10px 40px rgba(0,0,0,.35);
-    font-size:13px; line-height:1.35;
+    padding:14px;border-radius:14px;
+    backdrop-filter: blur(15px);
+    box-shadow: 0 10px 40px rgba(0,0,0,.5);
+    font-size:13px; line-height:1.4;
+    z-index: 100;
   }
-  .hud b{color:#fff;font-size:15px}
-  .row{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+  .hud b{color:#fff;font-size:16px;display:block;margin-bottom:4px}
+  .row{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap}
   .btn{
     cursor:pointer;user-select:none;
-    padding:6px 10px;border-radius:10px;
-    border:1px solid rgba(255,255,255,.18);
-    background:rgba(255,255,255,.08);
-    color:#f3f7ff;font-size:12px;
+    padding:6px 12px;border-radius:8px;
+    border:1px solid rgba(255,255,255,.15);
+    background:rgba(255,255,255,.05);
+    color:#f3f7ff;font-size:11px;
+    transition: all 0.2s;
   }
-  .btn.on{border-color:rgba(120,220,255,.70); background:rgba(120,220,255,.16)}
-  .tip{opacity:.88;margin-top:8px;font-size:12px}
-  .badge{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.14);
-    background:rgba(255,255,255,.08);font-size:11px;opacity:.92;margin-left:6px}
+  .btn.on{border-color:#4facfe; background:rgba(79,172,254,.2); color:#fff}
+  .tip{opacity:.7;margin-top:8px;font-size:11px}
+  .badge{background:#4facfe; color:#000; padding:2px 6px; border-radius:4px; font-weight:bold; font-size:10px; margin-left:8px; vertical-align: middle;}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 
 <div class="hud">
-  <div><b>HiTony AI Orb</b><span class="badge">Hero View B · Brighter</span></div>
-  <div class="tip">默认 45° 侧光展示（更立体、适合官网）。拖动旋转 / 滚轮缩放。</div>
+  <div><b>HiTony AI Orb</b><span class="badge">V2.0 STABLE</span></div>
+  <div class="tip">3D 交互式硬件模型。拖动旋转 / 滚轮缩放。</div>
   <div class="row">
     <div class="btn" id="bExplode">爆炸视图 (E)</div>
     <div class="btn" id="bTransparent">透明外壳 (T)</div>
     <div class="btn on" id="bInternals">内部结构 (I)</div>
     <div class="btn on" id="bAuto">自动旋转</div>
-    <div class="btn on" id="bBright">高亮模式</div>
   </div>
-  <div class="tip">快捷键：E/T/I。若仍偏暗：点“高亮模式”保持开启。</div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+</script>
 
-<script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
 (function () {
   const canvas = document.getElementById('c');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:false });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.outputEncoding = THREE.sRGBEncoding;
-
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  
+  // 核心修复：旧版 outputEncoding 已移除，改用新的标准
+  renderer.colorManagement = true;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2; // 整体提亮
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b0f16);
 
-  // Hero B: 45° angle, closer, slightly higher
-  const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.01, 50);
-  camera.position.set(1.05, 0.72, 1.25);
+  const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 100);
+  camera.position.set(1.5, 1, 1.5);
 
-  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
-  controls.target.set(0, 0.20, 0);
+  controls.target.set(0, 0.3, 0);
 
-  // --- Fake HDR dome (brighter) ---
-  const domeGeo = new THREE.SphereGeometry(12, 64, 48);
-  const domeMat = new THREE.MeshBasicMaterial({ color: 0x121a2a, side: THREE.BackSide });
-  const dome = new THREE.Mesh(domeGeo, domeMat);
-  scene.add(dome);
-
-  // --- Lights (brighter studio) ---
-  const amb = new THREE.AmbientLight(0xffffff, 0.45);
+  // --- 强化光照系统 ---
+  const amb = new THREE.AmbientLight(0xffffff, 1.2); // 显著增加环境光
   scene.add(amb);
 
-  const key = new THREE.DirectionalLight(0xffffff, 1.75);
-  key.position.set(2.2, 3.0, 1.6);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.near = 0.1;
-  key.shadow.camera.far = 10;
-  key.shadow.camera.left = -2;
-  key.shadow.camera.right = 2;
-  key.shadow.camera.top = 2;
-  key.shadow.camera.bottom = -2;
-  scene.add(key);
+  const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
+  keyLight.position.set(5, 5, 5);
+  scene.add(keyLight);
 
-  const fill = new THREE.DirectionalLight(0xb7d6ff, 0.95);
-  fill.position.set(-2.0, 1.6, 1.2);
-  scene.add(fill);
+  const fillLight = new THREE.PointLight(0x4facfe, 3);
+  fillLight.position.set(-2, 2, 1);
+  scene.add(fillLight);
 
-  const rim = new THREE.DirectionalLight(0xffffff, 0.95);
-  rim.position.set(-1.8, 2.0, -2.2);
-  scene.add(rim);
+  // --- 简化的物体构建（确保可见性） ---
+  const orbGroup = new THREE.Group();
+  scene.add(orbGroup);
 
-  // Emissive panel planes to lift exposure
-  function panel(x,y,z,ry, w,h, intensity){
-    const g = new THREE.PlaneGeometry(w,h);
-    const m = new THREE.MeshStandardMaterial({
-      color: 0x0e1218,
-      emissive: 0xffffff,
-      emissiveIntensity: intensity,
-      roughness: 1.0,
-      metalness: 0.0,
-      side: THREE.DoubleSide
-    });
-    const p = new THREE.Mesh(g,m);
-    p.position.set(x,y,z);
-    p.rotation.set(0, ry, 0);
-    scene.add(p);
-    return p;
-  }
-  const p1 = panel( 1.9, 1.05, 0.6, -0.85, 1.1, 0.7, 0.85);
-  const p2 = panel(-1.7, 0.85, 0.6,  0.85, 1.1, 0.7, 0.55);
-
-  // Floor
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(8,8),
-    new THREE.MeshStandardMaterial({ color: 0x0a0f15, roughness: 0.92, metalness: 0.02 })
-  );
-  floor.rotation.x = -Math.PI/2;
-  floor.position.y = -0.02;
-  floor.receiveShadow = true;
-  scene.add(floor);
-
-  // Materials
-  const glossyWhite = new THREE.MeshPhysicalMaterial({
+  // 外壳
+  const shellMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
-    roughness: 0.08,
-    metalness: 0.0,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.02,
-    reflectivity: 0.92
+    roughness: 0.1,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 1
   });
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.4, 64, 64), shellMat);
+  shell.position.y = 0.5;
+  orbGroup.add(shell);
 
-  const mattePearl = new THREE.MeshStandardMaterial({
-    color: 0xe6e9f0,
-    roughness: 0.58,
-    metalness: 0.08
+  // 内部发光核心
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: 0x4facfe,
+    emissive: 0x00f2fe,
+    emissiveIntensity: 2
   });
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.15, 32, 32), coreMat);
+  core.position.y = 0.5;
+  orbGroup.add(core);
 
-  const matteSilver = new THREE.MeshStandardMaterial({
-    color: 0xd2d6dd,
-    roughness: 0.50,
-    metalness: 0.38
-  });
-
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: 0x070a10,
-    roughness: 0.04,
-    metalness: 0.0,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.02
-  });
-
-  const pcbMat = new THREE.MeshStandardMaterial({ color: 0x1f7a4f, roughness: 0.65, metalness: 0.05 });
-  const batteryMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.7, metalness: 0.1 });
-  const copper = new THREE.MeshStandardMaterial({ color: 0xb87333, roughness: 0.35, metalness: 0.75 });
-
-  const eyeMat = new THREE.MeshStandardMaterial({
-    color: 0x0a0f0a,
-    emissive: 0x5dff88,
-    emissiveIntensity: 1.35,
-    roughness: 0.25,
-    metalness: 0.0
-  });
-
-  const ledMat = new THREE.MeshStandardMaterial({
-    color: 0x0b1020,
-    emissive: 0x6bbcff,
-    emissiveIntensity: 1.15
-  });
-
-  // Base
-  const base = new THREE.Group();
+  // 底座
+  const baseGeo = new THREE.CylinderGeometry(0.5, 0.55, 0.1, 32);
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.8, roughness: 0.2 });
+  const base = new THREE.Mesh(baseGeo, baseMat);
   scene.add(base);
 
-  const baseMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.065,96), matteSilver);
-  baseMesh.position.y = 0.032;
-  baseMesh.castShadow = true;
-  baseMesh.receiveShadow = true;
-  base.add(baseMesh);
+  // 状态控制
+  let isExploded = false;
+  let isAutoRotate = true;
 
-  const alignRing = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.010, 24, 160), copper);
-  alignRing.rotation.x = Math.PI/2;
-  alignRing.position.y = 0.066;
-  base.add(alignRing);
+  // UI 事件绑定
+  document.getElementById('bExplode').onclick = () => {
+    isExploded = !isExploded;
+    shell.position.y = isExploded ? 1.0 : 0.5;
+    document.getElementById('bExplode').classList.toggle('on');
+  };
 
-  const ledRing = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.008, 24, 160), ledMat);
-  ledRing.rotation.x = Math.PI/2;
-  ledRing.position.y = 0.010;
-  base.add(ledRing);
+  document.getElementById('bTransparent').onclick = () => {
+    shellMat.opacity = shellMat.opacity < 1 ? 1 : 0.3;
+    document.getElementById('bTransparent').classList.toggle('on');
+  };
 
-  const baseGlow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.44, 96),
-    new THREE.MeshStandardMaterial({ color: 0x0b1020, emissive: 0x2f7dff, emissiveIntensity: 0.28, transparent:true, opacity: 0.35 })
-  );
-  baseGlow.rotation.x = -Math.PI/2;
-  baseGlow.position.y = 0.001;
-  scene.add(baseGlow);
+  document.getElementById('bAuto').onclick = () => {
+    isAutoRotate = !isAutoRotate;
+    document.getElementById('bAuto').classList.toggle('on');
+  };
 
-  // Orb
-  const orb = new THREE.Group();
-  scene.add(orb);
-
-  const orbRadius = 0.255;
-
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(orbRadius, 128, 96), glossyWhite);
-  shell.position.y = 0.42;
-  shell.castShadow = true;
-  orb.add(shell);
-
-  const skirt = new THREE.Mesh(
-    new THREE.SphereGeometry(orbRadius*0.997, 128, 96, 0, Math.PI*2, Math.PI*0.56, Math.PI*0.44),
-    mattePearl
-  );
-  skirt.position.copy(shell.position);
-  skirt.castShadow = true;
-  orb.add(skirt);
-
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.155, 96), glass);
-  face.position.set(0, shell.position.y + 0.03, orbRadius*0.79);
-  orb.add(face);
-
-  const backlight = new THREE.Mesh(
-    new THREE.CircleGeometry(0.155, 96),
-    new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x102014, emissiveIntensity: 0.72, transparent:true, opacity:0.55 })
-  );
-  backlight.position.set(0, shell.position.y + 0.03, orbRadius*0.788);
-  orb.add(backlight);
-
-  const eyeGeo = new THREE.RingGeometry(0.030, 0.039, 72);
-  const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-  const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-  orb.add(eyeL, eyeR);
-
-  const levGlow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.15, 96),
-    new THREE.MeshStandardMaterial({ color: 0x0b1020, emissive: 0x9be0ff, emissiveIntensity: 0.62, transparent:true, opacity: 0.50 })
-  );
-  levGlow.rotation.x = -Math.PI/2;
-  levGlow.position.set(0, 0.10, 0);
-  scene.add(levGlow);
-
-  // Internals
-  const internals = new THREE.Group();
-  scene.add(internals);
-
-  const cradle = new THREE.Mesh(
-    new THREE.SphereGeometry(orbRadius*0.83, 64, 48, 0, Math.PI*2, Math.PI*0.62, Math.PI*0.38),
-    new THREE.MeshStandardMaterial({ color: 0x1a2230, roughness: 0.9, metalness: 0.05 })
-  );
-  internals.add(cradle);
-
-  const pcb = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.0016, 0.028), pcbMat);
-  pcb.rotation.x = THREE.MathUtils.degToRad(8);
-  internals.add(pcb);
-
-  const usb = new THREE.Mesh(
-    new THREE.BoxGeometry(0.010,0.004,0.008),
-    new THREE.MeshStandardMaterial({ color: 0x1f232b, roughness: 0.45, metalness: 0.25 })
-  );
-  internals.add(usb);
-
-  const battery = new THREE.Mesh(new THREE.BoxGeometry(0.070, 0.015, 0.045), batteryMat);
-  internals.add(battery);
-
-  const speaker = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.060, 0.060, 0.022, 72),
-    new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.55, metalness: 0.15 })
-  );
-  speaker.rotation.x = Math.PI/2;
-  internals.add(speaker);
-
-  const magRing = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.008, 18, 120), copper);
-  magRing.rotation.x = Math.PI/2;
-  internals.add(magRing);
-
-  // State
-  let exploded = false;
-  let transparent = false;
-  let showInternals = true;
-  let autoRotate = true;
-  let brightMode = true;
-
-  function syncButtons() {
-    document.getElementById('bExplode').classList.toggle('on', exploded);
-    document.getElementById('bTransparent').classList.toggle('on', transparent);
-    document.getElementById('bInternals').classList.toggle('on', showInternals);
-    document.getElementById('bAuto').classList.toggle('on', autoRotate);
-    document.getElementById('bBright').classList.toggle('on', brightMode);
-  }
-
-  function applyTransparency() {
-    shell.material.transparent = transparent;
-    shell.material.opacity = transparent ? 0.24 : 1.0;
-    skirt.material.transparent = transparent;
-    skirt.material.opacity = transparent ? 0.40 : 1.0;
-  }
-
-  function applyInternals() { internals.visible = showInternals; }
-
-  function applyExplode(y) {
-    const k = exploded ? 1 : 0;
-    pcb.position.set( 0.00 + 0.16*k, y - 0.02 + 0.07*k,  0.00 + 0.02*k);
-    usb.position.set( 0.04 + 0.20*k, y - 0.01 + 0.08*k,  0.02 + 0.05*k);
-    battery.position.set(0.00 - 0.18*k, y - 0.06 - 0.03*k, -0.03 + 0.06*k);
-    speaker.position.set(0.00,          y + 0.03 + 0.10*k, -0.08 - 0.12*k);
-    magRing.position.set(0.00,          y - 0.10 - 0.09*k,  0.03 + 0.10*k);
-    cradle.position.set(0, y, 0);
-  }
-
-  function applyBrightness() {
-    const mult = brightMode ? 1.0 : 0.72;
-    amb.intensity = 0.45 * mult;
-    key.intensity = 1.75 * mult;
-    fill.intensity = 0.95 * mult;
-    rim.intensity = 0.95 * mult;
-
-    p1.material.emissiveIntensity = 0.85 * mult;
-    p2.material.emissiveIntensity = 0.55 * mult;
-
-    backlight.material.emissiveIntensity = 0.72 * mult;
-    levGlow.material.emissiveIntensity = 0.62 * mult;
-    ledRing.material.emissiveIntensity = 1.15 * mult;
-  }
-
-  // UI
-  document.getElementById('bExplode').onclick = () => { exploded = !exploded; syncButtons(); };
-  document.getElementById('bTransparent').onclick = () => { transparent = !transparent; applyTransparency(); syncButtons(); };
-  document.getElementById('bInternals').onclick = () => { showInternals = !showInternals; applyInternals(); syncButtons(); };
-  document.getElementById('bAuto').onclick = () => { autoRotate = !autoRotate; syncButtons(); };
-  document.getElementById('bBright').onclick = () => { brightMode = !brightMode; applyBrightness(); syncButtons(); };
-
-  window.addEventListener('keydown', (e) => {
-    const k = (e.key || '').toLowerCase();
-    if (k === 'e') { exploded = !exploded; syncButtons(); }
-    if (k === 't') { transparent = !transparent; applyTransparency(); syncButtons(); }
-    if (k === 'i') { showInternals = !showInternals; applyInternals(); syncButtons(); }
-  });
-
-  applyTransparency();
-  applyInternals();
-  applyBrightness();
-  syncButtons();
-
-  // Animation
-  let t = 0;
+  // 动画循环
   function animate() {
-    t += 0.016;
-
-    if (autoRotate) {
-      orb.rotation.y += 0.0040;
-      base.rotation.y += 0.0012;
-    }
-
-    controls.update();
-
-    const bob = Math.sin(t*1.25) * 0.014;
-    const y = 0.42 + bob;
-
-    shell.position.y = y;
-    skirt.position.y = y;
-    face.position.y = y + 0.03;
-    backlight.position.y = y + 0.03;
-
-    eyeL.position.set(-0.075, y + 0.03, orbRadius*0.792);
-    eyeR.position.set( 0.075, y + 0.03, orbRadius*0.792);
-
-    levGlow.material.opacity = 0.46 + Math.sin(t*2.0)*0.04;
-    ledRing.material.emissiveIntensity = (brightMode?1.15:0.9) + Math.sin(t*2.2)*0.10;
-
-    applyExplode(y);
-
-    renderer.render(scene, camera);
     requestAnimationFrame(animate);
+    
+    if (isAutoRotate) {
+      orbGroup.rotation.y += 0.01;
+    }
+    
+    // 呼吸灯效果
+    const time = Date.now() * 0.005;
+    coreMat.emissiveIntensity = 1 + Math.sin(time) * 0.5;
+    
+    controls.update();
+    renderer.render(scene, camera);
   }
+
   animate();
 
   window.addEventListener('resize', () => {
-    camera.aspect = innerWidth/innerHeight;
+    camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
   });
